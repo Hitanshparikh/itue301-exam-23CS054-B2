@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Production builds
+dist/
+frontend/dist/
+build/
+
+# Environment variables (do not commit secrets)
+.env
+*.env
+!.env.example
+frontend/.env
+backend/.env
+
+# System & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
