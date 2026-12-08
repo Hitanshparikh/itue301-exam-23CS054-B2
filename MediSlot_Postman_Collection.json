@@ -1,0 +1,318 @@
+{
+  "info": {
+    "name": "MediSlot Clinic API (ITUE301 Set B)",
+    "_postman_id": "medislot-itue301-setb-collection",
+    "description": "Complete Postman collection for MediSlot Clinic Appointment Booking System — covers all 8+ REST endpoints, JWT auto-capture, 409 slot-clash test, X-Cache MISS/HIT verification, and Mongoose error mapping.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "patientToken",
+      "value": ""
+    },
+    {
+      "key": "doctorToken",
+      "value": ""
+    },
+    {
+      "key": "doctorId",
+      "value": ""
+    },
+    {
+      "key": "appointmentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Register Patient (POST /auth/register)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Devansh Shah\",\n  \"email\": \"devansh@medislot.in\",\n  \"password\": \"Secure@123\",\n  \"phone\": \"9898123456\",\n  \"role\": \"admin\"\n}"
+            },
+            "description": "Demonstrates bcrypt hashing and that any role sent by client ('admin') is ignored — role is always saved as 'patient'."
+          }
+        },
+        {
+          "name": "Login Demo Patient (POST /auth/login)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('patientToken', res.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"patient@medislot.in\",\n  \"password\": \"Patient@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Demo Doctor (POST /auth/login)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('doctorToken', res.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"doctor@medislot.in\",\n  \"password\": \"Doctor@123\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Doctors & Cache (Task 5a & 5b)",
+      "item": [
+        {
+          "name": "List Doctors — Check X-Cache MISS / HIT (GET /doctors)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "const avail = (res.data || []).find(d => d.isAvailable);",
+                  "if (avail) pm.collectionVariables.set('doctorId', avail._id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/doctors"
+          }
+        },
+        {
+          "name": "Toggle Doctor Availability — Invalidates Cache (PATCH /doctors/:id)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{doctorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/doctors/{{doctorId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Appointments (Tasks 3, 4 & 5c)",
+      "item": [
+        {
+          "name": "Book Appointment — 201 Created (POST /appointments)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data._id) pm.collectionVariables.set('appointmentId', res.data._id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{patientToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/appointments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctorId\": \"{{doctorId}}\",\n  \"date\": \"2026-12-20\",\n  \"timeSlot\": \"10:00\",\n  \"visitType\": \"video\",\n  \"fee\": 1\n}"
+            },
+            "description": "Note: client sends fee: 1, which the server ignores and recomputes using 80% of doctor.consultationFee."
+          }
+        },
+        {
+          "name": "Double-Book Same Slot — 409 Conflict (POST /appointments)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{patientToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/appointments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"doctorId\": \"{{doctorId}}\",\n  \"date\": \"2026-12-20\",\n  \"timeSlot\": \"10:00\",\n  \"visitType\": \"in-person\"\n}"
+            }
+          }
+        },
+        {
+          "name": "My Appointments (GET /appointments/my)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{patientToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/appointments/my"
+          }
+        },
+        {
+          "name": "Advance Status — Doctor Only (PATCH /appointments/:id/status)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{doctorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/appointments/{{appointmentId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"checked-in\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel Own Appointment (PATCH /appointments/:id/cancel)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{patientToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/appointments/{{appointmentId}}/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Error Mapping Checks (Task 4)",
+      "item": [
+        {
+          "name": "Invalid ObjectId -> 400 CastError (PATCH /doctors/invalid-id)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{doctorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/doctors/not-a-valid-objectid"
+          }
+        },
+        {
+          "name": "Duplicate Email -> 409 (POST /auth/register)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"patient@medislot.in\",\n  \"password\": \"Patient@123\",\n  \"phone\": \"7862060027\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid Phone ValidationError -> 400 (POST /auth/register)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bad Phone\",\n  \"email\": \"badphone@medislot.in\",\n  \"password\": \"Patient@123\",\n  \"phone\": \"12345\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
